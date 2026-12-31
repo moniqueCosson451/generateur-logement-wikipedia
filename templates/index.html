@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Générer le wikicode de la section Logement d'une commune à partir des données de l'Insee.">
+  <title>Logement — Outils pour les communes de France</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="page-width header-inner">
+      <a class="brand" href="{{ url_for('index') }}">Outils pour les communes de France</a>
+      <a class="project" href="https://fr.wikipedia.org/wiki/Projet:Communes_de_France" target="_blank" rel="noopener noreferrer">Projet:Communes de France ↗</a>
+    </div>
+  </header>
+
+  <main class="page-width">
+    <div class="intro">
+      <h1>Logement</h1>
+      <p>Générez le wikicode de la section d'un article de commune, à partir des données de l'Insee.</p>
+    </div>
+
+    <section class="panel" aria-labelledby="titre-saisie">
+      <h2 id="titre-saisie">Commune</h2>
+      <form id="formulaire" method="post" action="{{ url_for('index') }}" data-api="{{ url_for('api_logement') }}">
+        <label for="code">Code Insee</label>
+        <div class="form-line">
+          <input id="code" name="code" type="text" value="{{ code }}" placeholder="59232" maxlength="5" pattern="(?:[0-9]{5}|2[AaBb][0-9]{3})" required autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="aide-code">
+          <button type="submit" id="generer" class="button primary">Générer le wikicode</button>
+        </div>
+        <p id="aide-code" class="help">5 caractères, par exemple 59232, 01001 ou 2A004. Le millésime est détecté automatiquement.</p>
+      </form>
+      <p class="notice pending" id="attente" role="status" hidden><span class="spinner" aria-hidden="true"></span> Consultation de l’API Melodi de l’Insee en cours…</p>
+      <p class="notice error" id="erreur" role="alert" {% if not erreur %}hidden{% endif %}>{{ erreur or '' }}</p>
+    </section>
+
+    <section id="resultat" class="panel result" aria-labelledby="titre-resultat" {% if not resultat %}hidden{% endif %}>
+      <div class="result-header">
+        <div>
+          <h2 id="titre-resultat">Wikicode généré</h2>
+          <div class="result-meta">
+            <strong id="commune">{{ resultat.commune if resultat else '' }}</strong>
+            <span id="departement">{{ resultat.departement if resultat else '' }}</span>
+            <span id="annee" class="year">{% if resultat %}Données {{ resultat.annee }}{% endif %}</span>
+          </div>
+        </div>
+        <button id="copier" class="button primary" type="button" aria-describedby="copie-etat" hidden>Copier le wikicode</button>
+      </div>
+      <label class="sr-only" for="wikicode">Wikicode à copier</label>
+      <textarea id="wikicode" readonly spellcheck="false" rows="12" wrap="soft">{{ resultat.wikicode if resultat else '' }}</textarea>
+      <p class="help" id="copie-etat" role="status">Vérifiez le résultat, puis collez-le dans le code source de l'article.</p>
+      <noscript><p class="help">Sélectionnez le contenu du champ et copiez-le avec Ctrl+C ou Cmd+C.</p></noscript>
+    </section>
+
+    <div class="source-note">
+      <p>Source : <a href="https://www.insee.fr/fr/statistiques/2011101" target="_blank" rel="noopener noreferrer">Dossiers complets de l'Insee</a> (LOG T1, T2, T3, T7 et T8), via <a href="https://catalogue-donnees.insee.fr/fr/catalogue/recherche/DS_RP_LOGEMENT_PRINC" target="_blank" rel="noopener noreferrer">l’API Melodi</a>.</p>
+      <p>Référentiel des noms : <a href="{{ source_cog.page }}" target="_blank" rel="noopener noreferrer">Code officiel géographique {{ source_cog.millesime }} (Insee)</a> — actualisé le {{ source_cog.mise_a_jour[8:10] }}/{{ source_cog.mise_a_jour[5:7] }}/{{ source_cog.mise_a_jour[:4] }}.</p>
+      <p>Aucune modification de Wikipédia n'est effectuée automatiquement.</p>
+    </div>
+  </main>
+
+  <footer class="page-width footer">Générateur v3.3 · Données publiques de l'Insee</footer>
+</body>
+</html>

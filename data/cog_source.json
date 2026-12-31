@@ -1,0 +1,23 @@
+{
+  "millesime": 2026,
+  "mise_a_jour": "2026-02-24",
+  "source": "Insee — Code officiel géographique",
+  "page": "https://www.insee.fr/fr/information/8740222",
+  "licence": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+  "nom_fichier_original": "v_commune_2026.csv",
+  "sha256_original": "7be1153de3a63df48fa0ca77f8490c8a0c5c9c4eb12f5cec1ca7f70b0237b1d3",
+  "sha256_table": "e5089bacd509794d4aaccee0781bd5fd6f59adadf0809f9889cf38c2f93a1eab",
+  "communes": 34875,
+  "filtre": "TYPECOM=COM",
+  "champs": [
+    "COM",
+    "DEP",
+    "TNCC",
+    "NCCENR",
+    "LIBELLE"
+  ],
+  "departements": 101,
+  "sha256_departements": "d9eb37bfa3a70b6e42b64b2e80d46b19c86a7c3809df1145430771948db0df6f",
+  "nom_fichier_departements_original": "v_departement_2026.csv",
+  "sha256_departements_original": "513900ca23edc682ef9b912d7bfc317129eac3a7d71ff19bc22b40ea4838e6eb"
+}
