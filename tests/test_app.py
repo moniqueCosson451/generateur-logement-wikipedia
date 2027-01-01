@@ -7,7 +7,7 @@ from app import create_app, Generateur
 from logement_wikipedia import DonneesInseeError
 
 
-WIKI = "=== Logement ===\n<ref name=LOGT1 group=I/>\n{| class=\"wikitable\"\n|+ Le logement en 2023.\n|}\n"
+WIKI = "=== Logement ===\n<ref name=LOGT1 group=Insee/>\n{| class=\"wikitable\"\n|+ Le logement en 2023.\n|}\n"
 
 
 def simulation(code):

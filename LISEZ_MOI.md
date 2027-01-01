@@ -1,4 +1,4 @@
-# Générateur Logement — version web 3.4
+# Générateur Logement — version web 3.5
 
 Prototype pour les contributeurs du Projet:Communes de France. La version 3
 adopte le nouveau modèle de rédaction et récupère les chiffres directement
@@ -62,27 +62,31 @@ Le nouveau wikicode contient :
 1. Le nombre de logements, les deux derniers millésimes antérieurs disponibles
    (en 2023 : 2017 et 2012), la variation depuis le plus ancien millésime disponible
    (en hausse, en baisse ou stable), les catégories de logements et les types
-   (maisons, appartements, autres si non nuls). La rédaction est au présent ;
+   (maisons, appartements, autres si au moins 1 %). La rédaction est au présent ;
    le contrôle de géographie commune demeure, sans mention dans le texte.
 2. Une comparaison territoriale succincte portant sur une catégorie (choix
-   automatique, à la précision affichée), le pourcentage de ménages propriétaires
+   automatique, à la précision affichée), la part de résidences principales occupées par leur propriétaire
    et son évolution depuis le précédent recensement disponible, dans le même paragraphe.
 3. Le tableau comparatif vert (commune, département, France entière), avec les
-   trois catégories et la proportion de ménages propriétaires.
+   trois catégories de logements uniquement.
 4. Le paragraphe d'ancienneté des résidences principales, après le tableau,
-   sur le champ LOG T8, précédé d’une phrase qualifiant l’ancienneté selon le profil A, B, C ou D. Le dernier paragraphe ne répète pas le millésime déjà indiqué dans le texte et le tableau. La version 3.2 détaille davantage les périodes et arrondit les parts à l’entier à partir de 5 %, à une décimale en dessous de 5 %. Les parts et sous-totaux sont arrondis indépendamment et peuvent donc ne pas totaliser exactement 100 %.
+   sur le champ LOG T8, précédé d’une phrase qualifiant l’ancienneté selon le profil A, B, C ou D. Ce paragraphe ne répète pas le millésime déjà indiqué dans le texte et le tableau. La version 3.2 détaille davantage les périodes et arrondit les parts à l’entier à partir de 5 %, à une décimale en dessous de 5 %. Les parts et sous-totaux sont arrondis indépendamment et peuvent donc ne pas totaliser exactement 100 %.
+
+5. Un dernier paragraphe sur les locataires et les HLM loués vides (LOG T10),
+   si disponibles, avec comparaisons HLM département/France. Le dénominateur est
+   le nombre de résidences principales, non le nombre de locataires.
 
 ### Données et règles de la version 3
 
 - API publique : https://api.insee.fr/melodi/data/DS_RP_LOGEMENT_PRINC
-  (LOG T1, T2, T3, T7 et T8). Une interrogation groupée par génération, sans
+  (LOG T1, T2, T3, T8 et T10). Une interrogation groupée par génération, sans
   préciser l'année ; la France entière correspond à FRANCE-F dans Melodi et
   FE-1 dans le lien du dossier complet. La page du dossier complet reste la
   référence consultable sur Wikipédia.
 - Les effectifs pondérés sont utilisés sans arrondi pour les calculs des parts ;
   les effectifs rédigés sont arrondis à l'entier comme sur le dossier complet.
   Tout effectif rédigé strictement supérieur à 1 000 utilise
-  `{{formatnum:67875}}`. Les pourcentages ont une décimale, sauf dans le paragraphe LOG T8 (règle ci-dessus).
+  `{{formatnum:67875}}`. Les pourcentages ont une décimale (zéro final supprimé dans le texte), sauf dans le paragraphe LOG T8 (règle ci-dessus). La catégorie Insee « résidences secondaires et logements occasionnels » est abrégée dans le texte, mais conservée intégralement dans le tableau.
 - Les quatre profils d'ancienneté portent sur les résidences principales
   construites avant N-2 (2021 pour le recensement 2023). A : au moins 50 %
   construites avant 1946 ; B : seuil atteint avant 1971 ; C : avant 1991 ;
@@ -103,15 +107,14 @@ Le nouveau wikicode contient :
   absence de doublons et de données essentielles manquantes, cohérence des
   totaux. Pas de remplacement d'une donnée absente par un zéro inventé.
   Les données historiques et d'ancienneté manquantes ne sont pas inventées.
-  Les résidences principales absentes (effectif nul) donnent une cellule
-  propriétaire non applicable (—). Mayotte n'est pas couverte par ces données
+  En l’absence de résidences principales, les proportions d’occupation ne sont pas calculées. Mayotte n'est pas couverte par ces données
   2023 ; l'outil signale explicitement l'indisponibilité.
 - Un seul nouvel essai sur erreur transitoire de réseau/serveur ; sur réponse
   429 l'utilisateur est invité à attendre. La limite publique annoncée par
   l'Insee est de 30 interrogations par minute :
   https://www.insee.fr/fr/information/1302169?question=comment-utiliser-l-api-melodi
 
-Remplacer l'ancienne section, vérifier les références de groupe I, la
+Remplacer l'ancienne section, vérifier les références de groupe Insee, la
 pertinence des données aux faibles effectifs et prévisualiser avant publication.
 Les références nommées LOGT1, LOGT1DEP et LOGT1FR sont définies une seule fois
 dans le texte et réutilisées dans le tableau et le dernier paragraphe.

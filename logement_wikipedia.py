@@ -200,17 +200,23 @@ class Territoire:
     proprietaires: Decimal | None = None
     historique_proprietaires: tuple[int, Decimal] | None = None
     anciennete: Anciennete | None = None
+    locataires: Decimal | None = None
+    hlm: Decimal | None = None
 
     @property
     def url(self):
         return url_territoire(self.geo)
 
 
-def proprietaires(obs, geo, annee, total_rp, *, required):
+def statut_occupation(obs, geo, annee, total_rp, code, *, required=False):
     if total_rp is None or total_rp == 0:
         return None
-    count = obs.get(geo, annee, ocs="DW_MAIN", tsh="100", required=required)
+    count = obs.get(geo, annee, ocs="DW_MAIN", tsh=code, required=required)
     return part(count, total_rp) if count is not None else None
+
+
+def proprietaires(obs, geo, annee, total_rp, *, required):
+    return statut_occupation(obs, geo, annee, total_rp, "100", required=required)
 
 
 def lire_anciennete(obs, geo, annee, total_rp):
@@ -247,8 +253,14 @@ def lire_territoire(obs, geo, nom, article, *, commune=False):
     verifier_somme(cat, total, f"LOG T1 - {nom}")
     parts = tuple(part(n, total) for n in cat)
     prop = proprietaires(obs, geo, year, cat[0], required=True)
+    # LOG T10 : 200 = locataires (y compris sous-locataires),
+    # 221 = locataires de logements HLM loués vides.
+    loc = statut_occupation(obs, geo, year, cat[0], "200")
+    hlm = statut_occupation(obs, geo, year, cat[0], "221")
+    if loc is not None and hlm is not None and hlm > loc + TOL:
+        raise DonneesInseeError("La part des HLM loués vides dépasse celle des locataires.")
     if not commune:
-        return Territoire(geo, nom, article, year, obs.geographie, parts, total, proprietaires=prop)
+        return Territoire(geo, nom, article, year, obs.geographie, parts, total, proprietaires=prop, locataires=loc, hlm=hlm)
     hist = []
     for y in obs.years(geo):
         if y >= year:
@@ -268,7 +280,7 @@ def lire_territoire(obs, geo, nom, article, *, commune=False):
     verifier_somme(types, total, f"LOG T3 - {nom}")
     return Territoire(geo, nom, article, year, obs.geographie, parts, total,
         tuple(hist), tuple(part(n,total) for n in types), types, prop, old,
-        lire_anciennete(obs,geo,year,cat[0]))
+        lire_anciennete(obs,geo,year,cat[0]), locataires=loc, hlm=hlm)
 
 
 def recuperer(code: str) -> tuple[Territoire, Territoire, Territoire]:
@@ -300,17 +312,23 @@ def pourcentage(n):
     return f"{arrondi_pct(n):.1f}".replace(".", ",")
 
 
+def pourcentage_texte(n):
+    """Une décimale, sans zéro décimal final dans le texte courant."""
+    valeur = pourcentage(n)
+    return valeur[:-2] if valeur.endswith(",0") else valeur
+
+
 def date_fr(jour):
     first = "{{1er}}" if jour.day == 1 else str(jour.day)
     return f"{first} {MONTHS[jour.month]} {jour.year}"
 
 
 def reference(t, lieu, jour, nom):
-    return f"<ref name={nom} group=I>" + "{{lien web|titre=Chiffres-clés - Logement en " + str(t.annee) + f" {lieu}|url={t.url}|consulté le={date_fr(jour)}" + "}}.</ref>"
+    return f"<ref name={nom} group=Insee>" + "{{lien web|titre=Chiffres-clés - Logement en " + str(t.annee) + f" {lieu}|url={t.url}|consulté le={date_fr(jour)}" + "}}.</ref>"
 
 
 def reprendre(nom):
-    return f"<ref name={nom} group=I/>"
+    return f"<ref name={nom} group=Insee/>"
 
 
 REF_COMMUNE = reprendre("LOGT1")
@@ -320,7 +338,7 @@ def phrase_comparaison(com, dep, france):
     # Comparer les chiffres affichés à une décimale, pour ne jamais annoncer
     # une supériorité invisible dans le tableau. Retenir un seul indicateur,
     # celui dont l'écart relatif à la France est le plus marqué.
-    labels = ("des résidences principales", "des résidences secondaires et logements occasionnels", "des logements vacants")
+    labels = ("des résidences principales", "des résidences secondaires", "des logements vacants")
     cp, dp, fp = (tuple(arrondi_pct(v) for v in t.parts) for t in (com, dep, france))
     same = [i for i in range(3) if (cp[i]-dp[i])*(cp[i]-fp[i])>0]
     i = max(same or range(3), key=lambda k: abs(cp[k]-fp[k])/max(fp[k], D(1)))
@@ -373,23 +391,37 @@ def phrase_anciennete(a):
 
 
 def phrase_types(types, effectifs):
-    text = f"{pourcentage(types[0])} % sont des [[maison|maisons]]"
-    if effectifs[2] > 0:
-        return text + f", {pourcentage(types[1])} % des [[appartement]]s et {pourcentage(types[2])} % d'autres types de logements."
-    return text + f" et {pourcentage(types[1])} % des [[appartement]]s."
+    text = f"{pourcentage_texte(types[0])} % sont des maisons"
+    # Les autres types sont mentionnés s'ils représentent au moins 1 %.
+    if effectifs[2] > 0 and types[2] >= 1:
+        return text + f", {pourcentage_texte(types[1])} % des appartements et {pourcentage_texte(types[2])} % d'autres types de logements."
+    return text + f" et {pourcentage_texte(types[1])} % des appartements."
 
 
 def phrase_proprietaires(com, dep, france):
     if com.proprietaires is None:
         return ""
-    text = f"{pourcentage(com.proprietaires)} % des ménages sont propriétaires de leur logement"
+    text = f"{pourcentage_texte(com.proprietaires)} % des résidences principales sont occupées par leur propriétaire"
     if com.historique_proprietaires:
         year, value = com.historique_proprietaires
-        text += f" ({pourcentage(value)} % en {year})"
-    comparaisons = [f"{pourcentage(t.proprietaires)} % pour {t.article}" for t in (dep, france) if t.proprietaires is not None]
+        text += f" ({pourcentage_texte(value)} % en {year})"
+    comparaisons = [f"{pourcentage_texte(t.proprietaires)} % pour {t.article}" for t in (dep, france) if t.proprietaires is not None]
     if comparaisons:
         text += ", contre " + " et ".join(comparaisons)
     return text + "."
+
+
+def phrase_locataires(com, dep, france):
+    text = ""
+    if com.locataires is not None:
+        text = f"{pourcentage_texte(com.locataires)} % des résidences principales sont occupées par des locataires"
+    if com.hlm is not None:
+        hlm = f"{pourcentage_texte(com.hlm)} % sont des logements [[Habitation à loyer modéré|HLM]] loués vides"
+        text += " et " + hlm if text else f"{pourcentage_texte(com.hlm)} % des résidences principales sont des logements [[Habitation à loyer modéré|HLM]] loués vides"
+        comparaisons = [f"{pourcentage_texte(t.hlm)} % pour {t.article}" for t in (dep, france) if t.hlm is not None]
+        if comparaisons:
+            text += ", contre " + " et ".join(comparaisons)
+    return text + "." if text else ""
 
 
 def phrase_evolution(com):
@@ -409,7 +441,7 @@ def phrase_evolution(com):
     if arrondi_pct(variation) == 0:
         return f"soit une quasi-stabilité {periode}"
     sens = "hausse" if variation > 0 else "baisse"
-    return f"soit une {sens} de {pourcentage(abs(variation))} % {periode}"
+    return f"soit une {sens} de {pourcentage_texte(abs(variation))} % {periode}"
 
 
 def generer_wikicode(com, dep, france, jour=None):
@@ -423,36 +455,43 @@ def generer_wikicode(com, dep, france, jour=None):
     rcom = reference(com,lieu,jour,"LOGT1")
     rdep = reference(dep,"pour "+dep.article,jour,"LOGT1DEP")
     rfr = reference(france,"pour la France entière",jour,"LOGT1FR")
-    p1 = f"En {year}, la commune compte {format_nombre(com.total)} [[logement]]s"
+    p1 = f"En {year}, la commune compte {format_nombre(com.total)} logements"
     if com.historique:
         p1 += ", contre " + " et ".join(f"{format_nombre(v)} en {y}" for y,v in com.historique)
         evolution = phrase_evolution(com)
         if evolution:
             p1 += ", " + evolution
-    p1 += (f". {pourcentage(com.parts[0])} % sont des [[résidence principale|résidences principales]], "
-           f"{pourcentage(com.parts[1])} % des [[résidence secondaire|résidences secondaires]] et logements occasionnels "
-           f"et {pourcentage(com.parts[2])} % des logements vacants. " + phrase_types(com.types,com.effectifs_types).rstrip(".") + rcom + ".")
+    p1 += (f". {pourcentage_texte(com.parts[0])} % sont des [[résidence principale|résidences principales]], "
+           f"{pourcentage_texte(com.parts[1])} % des [[résidence secondaire|résidences secondaires]] "
+           f"et {pourcentage_texte(com.parts[2])} % des logements vacants. " + phrase_types(com.types,com.effectifs_types))
     p2 = phrase_comparaison(com,dep,france)
     owner = phrase_proprietaires(com,dep,france)
     if owner:
         p2 += " " + owner
-    p2 = p2.rstrip(".") + REF_COMMUNE + rdep + rfr + "."
+    p2 = p2.rstrip(".") + rcom + rdep + rfr + "."
     green = "background: #DDFFDD; color:#000000;"
-    white = "background: #FFFFFF; color:#000000;"
     lines = ["=== Logement ===",p1+" "+p2,"",
         '{| class="wikitable centre" style="text-align:center;font-size:90%;"',
         f"|+ Le logement {lieu} en {year}.","|-",
-        f'! scope="col" style="{green}" | Indicateur',
+        f'! scope="col" style="{green}" | Part (en %)',
         f'! scope="col" style="{green}" | {com.nom}{REF_COMMUNE}',
         f'! scope="col" style="{green}" | {dep.nom}{reprendre("LOGT1DEP")}',
         f'! scope="col" style="{green}" | France entière{reprendre("LOGT1FR")}']
     for i,label in enumerate(CATEGORIES):
-        lines.extend(("|-",f'! scope="row" style="{green} text-align:left;" | Part des {label.lower()} (en %)',
-            *(f'| style="{white}" | {pourcentage(t.parts[i])}' for t in (com,dep,france))))
-    lines.extend(("|-",f'! scope="row" style="{green} text-align:left;" | Part des ménages propriétaires de leur logement (en %)',
-        *(f'| style="{white}" | '+(pourcentage(t.proprietaires) if t.proprietaires is not None else "—") for t in (com,dep,france)),"|}",""))
+        lines.extend(("|-",f'! scope="row" style="{green} text-align:left;" | {label}',
+            *(f'| {pourcentage(t.parts[i])}' for t in (com,dep,france))))
+    lines.extend(("|}",""))
     if com.anciennete is not None:
         lines.extend((phrase_anciennete(com.anciennete).rstrip(".")+REF_COMMUNE+".",""))
+    locataires = phrase_locataires(com,dep,france)
+    if locataires:
+        refs = REF_COMMUNE
+        if com.hlm is not None:
+            if dep.hlm is not None:
+                refs += reprendre("LOGT1DEP")
+            if france.hlm is not None:
+                refs += reprendre("LOGT1FR")
+        lines.extend((locataires.rstrip(".")+refs+".",""))
     return "\n".join(lines)
 
 

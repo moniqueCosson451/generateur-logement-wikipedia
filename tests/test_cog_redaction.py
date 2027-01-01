@@ -13,7 +13,7 @@ from logement_wikipedia import (
     Anciennete, CodeCommuneInconnu, DonneesInseeError, Observations,
     a_commune, chercher_commune, format_nombre, generer_wikicode, recuperer,
     phrase_anciennete, phrase_comparaison, lire_anciennete, pourcentage, pourcentage_anciennete,
-    produire, phrase_types, phrase_evolution, valider_code,
+    produire, phrase_types, phrase_evolution, phrase_locataires, pourcentage_texte, valider_code,
 )
 GEOS=("COM-37042","DEP-37","FRANCE-F")
 DATA=json.loads((Path(__file__).parent/"fixtures/melodi_candes.json").read_text(encoding="utf-8"),parse_float=D)
@@ -57,15 +57,18 @@ class TestMelodi(unittest.TestCase):
         self.assertEqual(pourcentage(com.anciennete.avant1946),"54,7")
         self.assertEqual(pourcentage(fr.proprietaires),"57,5")
         wiki=generer_wikicode(com,dep,fr,date(2026,12,28))
-        self.assertIn("En 2023, la commune compte 196 [[logement]]s, contre 190 en 2017 et 193 en 2012, soit une hausse de 1,7 % en onze ans.",wiki)
-        self.assertIn("69,8 % des ménages sont propriétaires de leur logement (68,7 % en 2017)",wiki)
+        self.assertIn("En 2023, la commune compte 196 logements, contre 190 en 2017 et 193 en 2012, soit une hausse de 1,7 % en onze ans.",wiki)
+        self.assertIn("69,8 % des résidences principales sont occupées par leur propriétaire (68,7 % en 2017)",wiki)
         self.assertTrue(wiki.startswith("=== Logement ===\n"))
-        for label in ("résidences principales", "résidences secondaires et logements occasionnels", "logements vacants", "ménages propriétaires de leur logement"):
-            self.assertIn(f"Part des {label} (en %)",wiki)
+        for label in ("Résidences principales", "Résidences secondaires et logements occasionnels", "Logements vacants"):
+            self.assertIn(f"| {label}\n",wiki)
+        self.assertIn("| Part (en %)",wiki)
+        self.assertNotIn("Part des ménages propriétaires",wiki)
+        self.assertEqual(wiki.split("|}")[0].count('scope="row"'),3)
         self.assertIn("55 % ont été achevées avant 1946, 32 % entre 1946 et 1990 et 14 % entre 1991 et 2020",wiki.split("|}")[-1])
-        self.assertEqual(wiki.count("<ref name=LOGT1 group=I>"),1)
-        self.assertEqual(wiki.count("<ref name=LOGT1DEP group=I>"),1)
-        self.assertEqual(wiki.count("<ref name=LOGT1FR group=I>"),1)
+        self.assertEqual(wiki.count("<ref name=LOGT1 group=Insee>"),1)
+        self.assertEqual(wiki.count("<ref name=LOGT1DEP group=Insee>"),1)
+        self.assertEqual(wiki.count("<ref name=LOGT1FR group=Insee>"),1)
         self.assertIn("geo=FE-1#chiffre-cle-3",wiki)
         self.assertIn("le département d'Indre-et-Loire",wiki)
     def test_futurs_millesimes_sans_annee_figee(self):
@@ -102,7 +105,8 @@ class TestMelodi(unittest.TestCase):
         self.data["observations"]=[o for o in self.data["observations"] if not (o["dimensions"]["GEO"]=="2026-COM-37042" and o["dimensions"]["BUILD_END"]=="Y_LT2021")]
         com,dep,fr=self.territories()
         self.assertIsNone(com.anciennete)
-        self.assertEqual(generer_wikicode(com,dep,fr).split("|}")[-1],"\n")
+        self.assertNotIn("Le parc de résidences principales",generer_wikicode(com,dep,fr))
+        self.assertIn("occupées par des locataires",generer_wikicode(com,dep,fr))
     def test_zero_effectif(self):
         for o in self.data["observations"]:
             x=o["dimensions"]
@@ -146,7 +150,7 @@ class TestMelodi(unittest.TestCase):
             ("978", ((2012,D(1000)),), "soit une baisse de 2,2 % en onze ans"),
             ("1000", ((2012,D(1000)),), "soit un nombre de logements stable en onze ans"),
             ("1000.1", ((2012,D(1000)),), "soit une quasi-stabilité en onze ans"),
-            ("110", ((2017,D(100)),), "soit une hausse de 10,0 % en six ans"),
+            ("110", ((2017,D(100)),), "soit une hausse de 10 % en six ans"),
             ("110", ((2012,D(0)),), ""),
             ("110", (), ""),
         ]:
@@ -159,11 +163,38 @@ class TestMelodi(unittest.TestCase):
         intro=wiki.split("\n\n{|",1)[0].splitlines()
         self.assertEqual(len(intro),2)
         self.assertIn(" % sont des [[résidence principale|résidences principales]]",intro[1])
-        self.assertIn(" % sont des [[maison|maisons]]",intro[1])
-        self.assertIn("d'autres types de logements<ref",intro[1])
-        self.assertIn("</ref>. La part",intro[1])
+        self.assertIn(" % sont des maisons",intro[1])
+        self.assertIn("d'autres types de logements. La part",intro[1])
+        self.assertNotIn("</ref>. La part",intro[1])
+        self.assertIn("pour la France entière<ref name=LOGT1 group=Insee>",intro[1])
         self.assertNotIn("dans ses limites",wiki)
         self.assertNotIn("étaient",wiki)
+    def test_locataires_hlm(self):
+        com,dep,fr=self.territories()
+        self.assertEqual(pourcentage(com.locataires),"27,1")
+        self.assertEqual(pourcentage(com.hlm),"14,6")
+        self.assertEqual(pourcentage(dep.hlm),"16,3")
+        self.assertEqual(pourcentage(fr.hlm),"14,6")
+        wiki=generer_wikicode(com,dep,fr)
+        self.assertIn("27,1 % des résidences principales sont occupées par des locataires et 14,6 % sont des logements [[Habitation à loyer modéré|HLM]] loués vides, contre 16,3 % pour le département d'Indre-et-Loire et 14,6 % pour la France entière",wiki)
+        self.assertIn("\n\n27,1 %",wiki.split("|}")[-1])
+        self.assertEqual(phrase_locataires(replace(com,locataires=None,hlm=None),dep,fr),"")
+        self.assertTrue(phrase_locataires(replace(com,hlm=None),dep,fr).endswith("locataires."))
+        self.assertNotIn("contre",phrase_locataires(com,replace(dep,hlm=None),replace(fr,hlm=None)))
+        self.assertIn("0 % sont des logements",phrase_locataires(replace(com,hlm=D(0)),dep,fr))
+    def test_statuts_absents(self):
+        for o in self.data["observations"]:
+            d=o["dimensions"]
+            if d["GEO"]=="2026-COM-37042" and d["TIME_PERIOD"]=="2023" and d["TSH"] in ("200","221"):
+                o["attributes"]["OBS_STATUS"]="M"
+        com,dep,fr=self.territories()
+        self.assertIsNone(com.locataires)
+        self.assertIsNone(com.hlm)
+        self.assertNotIn("occupées par des locataires",generer_wikicode(com,dep,fr))
+    def test_format_texte_et_types_minoritaires(self):
+        self.assertEqual(pourcentage_texte(D("58.0")),"58")
+        self.assertEqual(pourcentage_texte(D("41.6")),"41,6")
+        self.assertEqual(phrase_types((D("58"),D("41.6"),D("0.5")),(D(58),D(42),D(1))),"58 % sont des maisons et 41,6 % des appartements.")
     def test_comparaison_et_autres_logements(self):
         com,dep,fr=self.territories()
         def t(obj,x):return replace(obj,parts=tuple(D(v) for v in x))
