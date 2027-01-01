@@ -357,22 +357,23 @@ def phrase_anciennete(a):
     de71a90 = p(a.avant1991-a.avant1971)
     de46a90 = p(a.avant1991-a.avant1946)
     fin = a.limite-1
-    lead = f"Parmi les résidences principales construites avant {a.limite}, "
+    lead = f"Le parc de résidences principales construites avant {a.limite} est "
+    suite = "Parmi ces résidences, "
     if a.profil == "A":
-        return lead + f"{p46} % avaient été achevées avant 1946, {de46a90} % entre 1946 et 1990 et {apres} % entre 1991 et {fin}."
+        return lead + "relativement ancien. " + suite + f"{p46} % ont été achevées avant 1946, {de46a90} % entre 1946 et 1990 et {apres} % entre 1991 et {fin}."
     if a.profil == "B":
-        return (lead + f"{p71} % avaient été achevées avant 1971 ({p46} % avant 1946 et {de46a70} % entre 1946 et 1970), "
+        return (lead + "majoritairement antérieur à 1971. " + suite + f"{p71} % ont été achevées avant 1971 ({p46} % avant 1946 et {de46a70} % entre 1946 et 1970), "
                 f"{de71a90} % entre 1971 et 1990 et {apres} % entre 1991 et {fin}.")
     if a.profil == "C":
-        return (lead + f"{p91} % avaient été achevées avant 1991 ({p71} % avant 1971 et {de71a90} % entre 1971 et 1990) "
+        return (lead + "majoritairement antérieur à 1991. " + suite + f"{p91} % ont été achevées avant 1991 ({p71} % avant 1971 et {de71a90} % entre 1971 et 1990) "
                 f"et {apres} % entre 1991 et {fin}.")
-    return (f"Le parc des résidences principales est relativement récent : "
-            f"{apres} % des résidences principales construites avant {a.limite} avaient été achevées entre 1991 et {fin}, "
+    return (lead + "relativement récent. " + suite +
+            f"{apres} % ont été achevées entre 1991 et {fin}, "
             f"contre {de46a90} % entre 1946 et 1990 et {p46} % avant 1946.")
 
 
 def phrase_types(types, effectifs):
-    text = f"{pourcentage(types[0])} % étaient des [[maison|maisons]]"
+    text = f"{pourcentage(types[0])} % sont des [[maison|maisons]]"
     if effectifs[2] > 0:
         return text + f", {pourcentage(types[1])} % des [[appartement]]s et {pourcentage(types[2])} % d'autres types de logements."
     return text + f" et {pourcentage(types[1])} % des [[appartement]]s."
@@ -391,6 +392,26 @@ def phrase_proprietaires(com, dep, france):
     return text + "."
 
 
+def phrase_evolution(com):
+    """Variation depuis le plus ancien millésime disponible, hors arrondi."""
+    if not com.historique:
+        return ""
+    ancien, base = min(com.historique, key=lambda x: x[0])
+    duree = com.annee - ancien
+    if base <= 0 or duree <= 0:
+        return ""
+    mots = ("", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize")
+    nombre = mots[duree] if duree < len(mots) else str(duree)
+    periode = f"en {nombre} {'an' if duree == 1 else 'ans'}"
+    variation = 100 * (com.total - base) / base
+    if variation == 0:
+        return f"soit un nombre de logements stable {periode}"
+    if arrondi_pct(variation) == 0:
+        return f"soit une quasi-stabilité {periode}"
+    sens = "hausse" if variation > 0 else "baisse"
+    return f"soit une {sens} de {pourcentage(abs(variation))} % {periode}"
+
+
 def generer_wikicode(com, dep, france, jour=None):
     if len({(t.annee,t.geographie) for t in (com,dep,france)}) != 1:
         raise DonneesInseeError("Millésimes ou géographies incompatibles.")
@@ -402,10 +423,13 @@ def generer_wikicode(com, dep, france, jour=None):
     rcom = reference(com,lieu,jour,"LOGT1")
     rdep = reference(dep,"pour "+dep.article,jour,"LOGT1DEP")
     rfr = reference(france,"pour la France entière",jour,"LOGT1FR")
-    p1 = f"En {year}, la commune comptait {format_nombre(com.total)} [[logement]]s"
+    p1 = f"En {year}, la commune compte {format_nombre(com.total)} [[logement]]s"
     if com.historique:
-        p1 += ", contre " + " et ".join(f"{format_nombre(v)} en {y}" for y,v in com.historique) + f", dans ses limites de {com.geographie}"
-    p1 += (f". {pourcentage(com.parts[0])} % étaient des [[résidence principale|résidences principales]], "
+        p1 += ", contre " + " et ".join(f"{format_nombre(v)} en {y}" for y,v in com.historique)
+        evolution = phrase_evolution(com)
+        if evolution:
+            p1 += ", " + evolution
+    p1 += (f". {pourcentage(com.parts[0])} % sont des [[résidence principale|résidences principales]], "
            f"{pourcentage(com.parts[1])} % des [[résidence secondaire|résidences secondaires]] et logements occasionnels "
            f"et {pourcentage(com.parts[2])} % des logements vacants. " + phrase_types(com.types,com.effectifs_types).rstrip(".") + rcom + ".")
     p2 = phrase_comparaison(com,dep,france)
@@ -415,7 +439,7 @@ def generer_wikicode(com, dep, france, jour=None):
     p2 = p2.rstrip(".") + REF_COMMUNE + rdep + rfr + "."
     green = "background: #DDFFDD; color:#000000;"
     white = "background: #FFFFFF; color:#000000;"
-    lines = ["=== Logement ===",p1,"",p2,"",
+    lines = ["=== Logement ===",p1+" "+p2,"",
         '{| class="wikitable centre" style="text-align:center;font-size:90%;"',
         f"|+ Le logement {lieu} en {year}.","|-",
         f'! scope="col" style="{green}" | Indicateur',

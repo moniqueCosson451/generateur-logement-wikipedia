@@ -13,7 +13,7 @@ from logement_wikipedia import (
     Anciennete, CodeCommuneInconnu, DonneesInseeError, Observations,
     a_commune, chercher_commune, format_nombre, generer_wikicode, recuperer,
     phrase_anciennete, phrase_comparaison, lire_anciennete, pourcentage, pourcentage_anciennete,
-    produire, phrase_types, valider_code,
+    produire, phrase_types, phrase_evolution, valider_code,
 )
 GEOS=("COM-37042","DEP-37","FRANCE-F")
 DATA=json.loads((Path(__file__).parent/"fixtures/melodi_candes.json").read_text(encoding="utf-8"),parse_float=D)
@@ -57,12 +57,12 @@ class TestMelodi(unittest.TestCase):
         self.assertEqual(pourcentage(com.anciennete.avant1946),"54,7")
         self.assertEqual(pourcentage(fr.proprietaires),"57,5")
         wiki=generer_wikicode(com,dep,fr,date(2026,12,28))
-        self.assertIn("En 2023, la commune comptait 196 [[logement]]s, contre 190 en 2017 et 193 en 2012, dans ses limites de 2026.",wiki)
+        self.assertIn("En 2023, la commune compte 196 [[logement]]s, contre 190 en 2017 et 193 en 2012, soit une hausse de 1,7 % en onze ans.",wiki)
         self.assertIn("69,8 % des ménages sont propriétaires de leur logement (68,7 % en 2017)",wiki)
         self.assertTrue(wiki.startswith("=== Logement ===\n"))
         for label in ("résidences principales", "résidences secondaires et logements occasionnels", "logements vacants", "ménages propriétaires de leur logement"):
             self.assertIn(f"Part des {label} (en %)",wiki)
-        self.assertIn("55 % avaient été achevées avant 1946, 32 % entre 1946 et 1990 et 14 % entre 1991 et 2020",wiki.split("|}")[-1])
+        self.assertIn("55 % ont été achevées avant 1946, 32 % entre 1946 et 1990 et 14 % entre 1991 et 2020",wiki.split("|}")[-1])
         self.assertEqual(wiki.count("<ref name=LOGT1 group=I>"),1)
         self.assertEqual(wiki.count("<ref name=LOGT1DEP group=I>"),1)
         self.assertEqual(wiki.count("<ref name=LOGT1FR group=I>"),1)
@@ -78,7 +78,8 @@ class TestMelodi(unittest.TestCase):
         wiki=generer_wikicode(com,dep,fr)
         self.assertIn("En 2024",wiki)
         self.assertIn("construites avant 2022",wiki)
-        self.assertIn("limites de 2027",wiki)
+        self.assertNotIn("limites de 2027",wiki)
+        self.assertIn("en onze ans",wiki)
         self.assertIn("en 2018",wiki)
     def test_identifiant_versionne(self):
         self.data["identifier"]="DS_RP_LOGEMENT_PRINC_2023"
@@ -121,6 +122,8 @@ class TestMelodi(unittest.TestCase):
             self.assertEqual(age.profil,profil)
             paragraphe=generer_wikicode(replace(a,anciennete=age),b,c).split("|}")[-1]
             self.assertIn(mot,paragraphe)
+            qualifies = {"A":"relativement ancien", "B":"majoritairement antérieur à 1971", "C":"majoritairement antérieur à 1991", "D":"relativement récent"}
+            self.assertIn(f"Le parc de résidences principales construites avant 2021 est {qualifies[profil]}. Parmi ces résidences, ",paragraphe)
             self.assertNotIn("en 2023",paragraphe.lower())
             self.assertIn("construites avant 2021",paragraphe)
     def test_precision_anciennete(self):
@@ -129,13 +132,38 @@ class TestMelodi(unittest.TestCase):
         self.assertEqual(pourcentage(D("54.7")),"54,7")  # Aucun changement pour le tableau.
     def test_enrichissement_quatre_profils(self):
         for v,extraits in [
-            (("54.73684","61.05263","86.31579"),["55 % avaient été achevées avant 1946","32 % entre 1946 et 1990","14 % entre 1991 et 2020"]),
-            (("48.779685","68.668041","89.403840"),["69 % avaient été achevées avant 1971","49 % avant 1946","20 % entre 1946 et 1970","21 % entre 1971 et 1990","11 % entre 1991 et 2020"]),
-            (("10.349044","35.308044","65.716030"),["66 % avaient été achevées avant 1991","35 % avant 1971","30 % entre 1971 et 1990","34 % entre 1991 et 2020"]),
-            (("1.613602","3.371457","9.032138"),["91 % des résidences principales","7 % entre 1946 et 1990","1,6 % avant 1946"]),
+            (("54.73684","61.05263","86.31579"),["55 % ont été achevées avant 1946","32 % entre 1946 et 1990","14 % entre 1991 et 2020"]),
+            (("48.779685","68.668041","89.403840"),["69 % ont été achevées avant 1971","49 % avant 1946","20 % entre 1946 et 1970","21 % entre 1971 et 1990","11 % entre 1991 et 2020"]),
+            (("10.349044","35.308044","65.716030"),["66 % ont été achevées avant 1991","35 % avant 1971","30 % entre 1971 et 1990","34 % entre 1991 et 2020"]),
+            (("1.613602","3.371457","9.032138"),["91 % ont été achevées entre 1991 et 2020","7 % entre 1946 et 1990","1,6 % avant 1946"]),
         ]:
             texte=phrase_anciennete(Anciennete(2021,D(1),*map(D,v)))
             for fragment in extraits:self.assertIn(fragment,texte)
+    def test_evolution_historique(self):
+        com,_,_=self.territories()
+        for total,hist,attendu in [
+            ("1083.32", ((2017,D(1070)),(2012,D(1060))), "soit une hausse de 2,2 % en onze ans"),
+            ("978", ((2012,D(1000)),), "soit une baisse de 2,2 % en onze ans"),
+            ("1000", ((2012,D(1000)),), "soit un nombre de logements stable en onze ans"),
+            ("1000.1", ((2012,D(1000)),), "soit une quasi-stabilité en onze ans"),
+            ("110", ((2017,D(100)),), "soit une hausse de 10,0 % en six ans"),
+            ("110", ((2012,D(0)),), ""),
+            ("110", (), ""),
+        ]:
+            with self.subTest(total=total,hist=hist):
+                self.assertEqual(phrase_evolution(replace(com,total=D(total),historique=hist)),attendu)
+    def test_present_et_paragraphe_unique(self):
+        com,dep,fr=self.territories()
+        com=replace(com,types=(D(90),D(9),D(1)),effectifs_types=(D(90),D(9),D(1)))
+        wiki=generer_wikicode(com,dep,fr)
+        intro=wiki.split("\n\n{|",1)[0].splitlines()
+        self.assertEqual(len(intro),2)
+        self.assertIn(" % sont des [[résidence principale|résidences principales]]",intro[1])
+        self.assertIn(" % sont des [[maison|maisons]]",intro[1])
+        self.assertIn("d'autres types de logements<ref",intro[1])
+        self.assertIn("</ref>. La part",intro[1])
+        self.assertNotIn("dans ses limites",wiki)
+        self.assertNotIn("étaient",wiki)
     def test_comparaison_et_autres_logements(self):
         com,dep,fr=self.territories()
         def t(obj,x):return replace(obj,parts=tuple(D(v) for v in x))
@@ -150,7 +178,7 @@ class TestMelodi(unittest.TestCase):
             r=create_app().test_client().post("/api/logement",json={"code":"37042"})
         self.assertEqual(r.status_code,200)
         self.assertEqual(r.json["commune"],"Candes-Saint-Martin")
-        self.assertIn("55 % avaient été achevées avant 1946",r.json["wikicode"])
+        self.assertIn("55 % ont été achevées avant 1946",r.json["wikicode"])
 
 
 if __name__=="__main__":unittest.main()

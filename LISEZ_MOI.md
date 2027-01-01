@@ -1,4 +1,4 @@
-# Générateur Logement — version web 3.3
+# Générateur Logement — version web 3.4
 
 Prototype pour les contributeurs du Projet:Communes de France. La version 3
 adopte le nouveau modèle de rédaction et récupère les chiffres directement
@@ -60,15 +60,17 @@ déclencher la récupération avant le clic.
 Le nouveau wikicode contient :
 
 1. Le nombre de logements, les deux derniers millésimes antérieurs disponibles
-   (en 2023 : 2017 et 2012), la géographie commune aux séries, les catégories de
-   logements et les types (maisons, appartements, autres si non nuls).
+   (en 2023 : 2017 et 2012), la variation depuis le plus ancien millésime disponible
+   (en hausse, en baisse ou stable), les catégories de logements et les types
+   (maisons, appartements, autres si non nuls). La rédaction est au présent ;
+   le contrôle de géographie commune demeure, sans mention dans le texte.
 2. Une comparaison territoriale succincte portant sur une catégorie (choix
    automatique, à la précision affichée), le pourcentage de ménages propriétaires
-   et son évolution depuis le précédent recensement disponible.
+   et son évolution depuis le précédent recensement disponible, dans le même paragraphe.
 3. Le tableau comparatif vert (commune, département, France entière), avec les
    trois catégories et la proportion de ménages propriétaires.
 4. Le paragraphe d'ancienneté des résidences principales, après le tableau,
-   sur le champ LOG T8. Le dernier paragraphe ne répète pas le millésime déjà indiqué dans le texte et le tableau. La version 3.2 détaille davantage les périodes et arrondit les parts à l’entier à partir de 5 %, à une décimale en dessous de 5 %. Les parts et sous-totaux sont arrondis indépendamment et peuvent donc ne pas totaliser exactement 100 %.
+   sur le champ LOG T8, précédé d’une phrase qualifiant l’ancienneté selon le profil A, B, C ou D. Le dernier paragraphe ne répète pas le millésime déjà indiqué dans le texte et le tableau. La version 3.2 détaille davantage les périodes et arrondit les parts à l’entier à partir de 5 %, à une décimale en dessous de 5 %. Les parts et sous-totaux sont arrondis indépendamment et peuvent donc ne pas totaliser exactement 100 %.
 
 ### Données et règles de la version 3
 
