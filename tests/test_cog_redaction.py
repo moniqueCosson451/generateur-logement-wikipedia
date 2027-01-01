@@ -182,6 +182,15 @@ class TestMelodi(unittest.TestCase):
         self.assertTrue(phrase_locataires(replace(com,hlm=None),dep,fr).endswith("locataires."))
         self.assertNotIn("contre",phrase_locataires(com,replace(dep,hlm=None),replace(fr,hlm=None)))
         self.assertIn("0 % sont des logements",phrase_locataires(replace(com,hlm=D(0)),dep,fr))
+    def test_separateurs_references(self):
+        com,dep,fr=self.territories()
+        wiki=generer_wikicode(com,dep,fr)
+        self.assertEqual(wiki.count("{{,}}"),4)
+        self.assertEqual(wiki.splitlines()[1].count("</ref>{{,}}<ref"),2)
+        self.assertIn("<ref name=LOGT1 group=Insee/>{{,}}<ref name=LOGT1DEP group=Insee/>{{,}}<ref name=LOGT1FR group=Insee/>.",wiki)
+        self.assertEqual(generer_wikicode(com,replace(dep,hlm=None),fr).count("{{,}}"),3)
+        self.assertEqual(generer_wikicode(replace(com,hlm=None),dep,fr).count("{{,}}"),2)
+        self.assertNotIn("{{,}}.",wiki)
     def test_statuts_absents(self):
         for o in self.data["observations"]:
             d=o["dimensions"]

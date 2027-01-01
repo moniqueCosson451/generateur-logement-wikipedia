@@ -1,4 +1,4 @@
-# Générateur Logement — version web 3.5
+# Générateur Logement — version web 3.5.1
 
 Prototype pour les contributeurs du Projet:Communes de France. La version 3
 adopte le nouveau modèle de rédaction et récupère les chiffres directement
@@ -75,6 +75,8 @@ Le nouveau wikicode contient :
 5. Un dernier paragraphe sur les locataires et les HLM loués vides (LOG T10),
    si disponibles, avec comparaisons HLM département/France. Le dénominateur est
    le nombre de résidences principales, non le nombre de locataires.
+
+Les références successives sont séparées par le modèle Wikipédia `{{,}}` (virgule en exposant).
 
 ### Données et règles de la version 3
 

@@ -468,7 +468,7 @@ def generer_wikicode(com, dep, france, jour=None):
     owner = phrase_proprietaires(com,dep,france)
     if owner:
         p2 += " " + owner
-    p2 = p2.rstrip(".") + rcom + rdep + rfr + "."
+    p2 = p2.rstrip(".") + "{{,}}".join((rcom, rdep, rfr)) + "."
     green = "background: #DDFFDD; color:#000000;"
     lines = ["=== Logement ===",p1+" "+p2,"",
         '{| class="wikitable centre" style="text-align:center;font-size:90%;"',
@@ -485,13 +485,13 @@ def generer_wikicode(com, dep, france, jour=None):
         lines.extend((phrase_anciennete(com.anciennete).rstrip(".")+REF_COMMUNE+".",""))
     locataires = phrase_locataires(com,dep,france)
     if locataires:
-        refs = REF_COMMUNE
+        refs = [REF_COMMUNE]
         if com.hlm is not None:
             if dep.hlm is not None:
-                refs += reprendre("LOGT1DEP")
+                refs.append(reprendre("LOGT1DEP"))
             if france.hlm is not None:
-                refs += reprendre("LOGT1FR")
-        lines.extend((locataires.rstrip(".")+refs+".",""))
+                refs.append(reprendre("LOGT1FR"))
+        lines.extend((locataires.rstrip(".")+"{{,}}".join(refs)+".",""))
     return "\n".join(lines)
 
 
